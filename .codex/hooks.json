@@ -1,0 +1,21 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": ".codex/hooks/gofmt.sh"
+          },
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/eslint.mjs\"",
+            "timeout": 30,
+            "statusMessage": "Checking frontend with ESLint"
+          }
+        ]
+      }
+    ]
+  }
+}
