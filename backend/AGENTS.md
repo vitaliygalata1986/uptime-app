@@ -30,6 +30,19 @@ Alternatively, from the repository root, run `docker compose --env-file backend/
 
 The current local `.env` sets `API_PORT=8081`: the host API URL is `http://localhost:8081`, with readiness at `http://localhost:8081/healthz`. Compose and `.env.example` default to host port 8080; Compose sets the container's `HTTP_ADDR=:8080` independently of `API_PORT`. Check `.env` before choosing or reporting the host URL. The 18080 address in [the 2026-10-30 verification report](../docs/tmp/reports/auth-verification.md) is historical.
 
+## Read Development Data with PostgreSQL MCP
+
+Use the `postgres` MCP server to inspect the project's development database (`uptime`). Use `mcp__postgres__list_objects` for tables in the `public` schema and `mcp__postgres__get_object_details` for columns and constraints. Run read-only SQL with `mcp__postgres__execute_sql`, passing the query in the `sql` argument.
+
+To verify the connected database and count registered users, run:
+
+```sql
+SELECT current_database() AS database, COUNT(*) AS user_count
+FROM public.users;
+```
+
+When inspecting rows, select only the columns you need and use `LIMIT` for samples. Keep password hashes and tokens out of query results.
+
 ## Coding Style & Naming
 
 Format Go code with `gofmt`. Use lowercase package names and PascalCase for exported identifiers. Keep executable startup in `cmd/api/` and application logic in focused packages under `internal/`.
