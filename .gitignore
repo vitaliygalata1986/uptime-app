@@ -9,3 +9,4 @@ backend/uploads/
 #testing
 /coverage
 /docs/tmp
+.envrc
