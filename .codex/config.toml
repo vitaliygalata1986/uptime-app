@@ -1,0 +1,39 @@
+[mcp_servers.postgres]
+command = "/usr/bin/direnv"
+cwd = "/var/www/codex/uptime-app"
+args = [
+    "exec",
+    "/var/www/codex/uptime-app",
+    "docker",
+    "run",
+    "--rm",
+    "-i",
+    "--init",
+    "--network", "uptime-app_default",
+    "--env", "DATABASE_URI",
+    "crystaldba/postgres-mcp@sha256:dbbd346860d29f1543e991f30f3284bf4ab5f096d049ecc3426528f20b1b6e6b",
+    "--access-mode=restricted"
+]
+startup_timeout_sec = 30
+
+[mcp_servers.playwright]
+command = "npx"
+args = ["-y", "@playwright/mcp@latest", "--browser", "chrome"]
+env_vars = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR"]
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+
+[mcp_servers.playwright.tools.browser_tabs]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_navigate]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_fill_form]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_click]
+approval_mode = "approve"
+
+[mcp_servers.playwright.tools.browser_evaluate]
+approval_mode = "approve"

@@ -10,3 +10,6 @@ backend/uploads/
 /coverage
 /docs/tmp
 .envrc
+
+# Playwright MCP
+.playwright-mcp/
