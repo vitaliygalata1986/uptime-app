@@ -64,16 +64,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// Favicon serves the PNG favicon of a monitor owned by the authenticated user.
+// Favicon serves the PNG or ICO favicon of a monitor owned by the authenticated user.
 //
-// @Summary Get a monitor's PNG favicon
+// @Summary Get a monitor's favicon
 // @Tags monitors
-// @Description Looks for a PNG favicon on the saved public HTTP(S) URL. Returns 204 if unavailable. Limited to 120 requests per user per minute.
-// @Produce png,json
+// @Description Looks for a favicon on the saved public HTTP(S) URL and prefers PNG. Returns 204 if unavailable. Limited to 120 requests per user per minute.
+// @Produce png,image/x-icon,json
 // @Security BearerAuth
 // @Param id path int64 true "Positive monitor ID" minimum(1)
-// @Success 200 {file} file "PNG favicon"
-// @Success 204 "No PNG favicon available"
+// @Success 200 {file} file "PNG or ICO favicon"
+// @Success 204 "No favicon available"
 // @Failure 400 {object} httpx.ErrorResponse "Invalid monitor ID"
 // @Failure 401 {object} httpx.ErrorResponse "Invalid credentials or token"
 // @Failure 403 {object} httpx.ErrorResponse "Origin is forbidden"
@@ -96,7 +96,7 @@ func (h *Handler) Favicon(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Content-Type", http.DetectContentType(icon))
 	_, _ = w.Write(icon)
 }
 

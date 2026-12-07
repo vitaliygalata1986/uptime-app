@@ -25,7 +25,7 @@ export function listMonitors(cursor = ""): Promise<MonitorPage> {
   return authorizedAPIRequest(`monitors${query}`);
 }
 
-/** Loads the saved monitor's PNG favicon, if the site provides one. */
+/** Loads the saved monitor's favicon, if the site provides one. */
 export function loadMonitorFavicon(id: number, signal: AbortSignal): Promise<Blob | undefined> {
   return authorizedAPIRequest(`monitors/${id}/favicon`, { responseType: "blob", signal });
 }

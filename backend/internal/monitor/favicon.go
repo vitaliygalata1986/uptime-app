@@ -76,10 +76,15 @@ func discoverFavicon(ctx context.Context, client *http.Client, target string) []
 		page = location
 	}
 	links := faviconLinks(document, page)
-	rootIcon := page.ResolveReference(&url.URL{Path: "/favicon.png"})
-	links = append(links, rootIcon)
+	rootPNG := page.ResolveReference(&url.URL{Path: "/favicon.png"})
+	rootICO := page.ResolveReference(&url.URL{Path: "/favicon.ico"})
+	links = append(links, rootPNG, rootICO)
 	seen := make(map[string]bool, len(links))
+	var ico []byte
 	for _, link := range links {
+		if link == rootICO && ico != nil {
+			break
+		}
 		href := link.String()
 		if seen[href] || ctx.Err() != nil {
 			continue
@@ -92,11 +97,21 @@ func discoverFavicon(ctx context.Context, client *http.Client, target string) []
 			link,
 			maxIconBytes+1,
 		)
-		if len(data) <= maxIconBytes && isPNGIcon(data) {
-			return data
+		if len(data) > maxIconBytes {
+			continue
+		}
+		switch http.DetectContentType(data) {
+		case "image/png":
+			if isPNGIcon(data) {
+				return data
+			}
+		case "image/x-icon":
+			if ico == nil {
+				ico = data
+			}
 		}
 	}
-	return nil
+	return ico
 }
 
 func getFaviconResource(ctx context.Context, client *http.Client, target *url.URL, limit int64) ([]byte, *url.URL) {
@@ -125,7 +140,8 @@ func getFaviconResource(ctx context.Context, client *http.Client, target *url.UR
 func faviconLinks(document []byte, page *url.URL) []*url.URL {
 	tokenizer := html.NewTokenizer(bytes.NewReader(document))
 	declaredPNG := make([]string, 0, maxIconLinks)
-	unknownType := make([]string, 0, maxIconLinks)
+	otherIcons := make([]string, 0, maxIconLinks)
+	touchIcons := make([]string, 0, maxIconLinks)
 	base := page
 scanHead:
 	for {
@@ -167,19 +183,28 @@ scanHead:
 				}
 				continue
 			}
-			if !slices.Contains(strings.Fields(rel), "icon") {
-				continue
-			}
+			relations := strings.Fields(rel)
 			switch {
-			case mediaType == "image/png" && len(declaredPNG) < maxIconLinks:
-				declaredPNG = append(declaredPNG, href)
-			case mediaType == "" && len(unknownType) < maxIconLinks:
-				unknownType = append(unknownType, href)
+			case slices.Contains(relations, "icon"):
+				switch mediaType {
+				case "image/png":
+					if len(declaredPNG) < maxIconLinks {
+						declaredPNG = append(declaredPNG, href)
+					}
+				case "", "image/x-icon", "image/vnd.microsoft.icon":
+					if len(otherIcons) < maxIconLinks {
+						otherIcons = append(otherIcons, href)
+					}
+				}
+			case rel == "apple-touch-icon" || rel == "apple-touch-icon-precomposed":
+				if len(touchIcons) < maxIconLinks {
+					touchIcons = append(touchIcons, href)
+				}
 			}
 		}
 	}
 	links := make([]*url.URL, 0, maxIconLinks)
-	for _, href := range append(declaredPNG, unknownType...) {
+	for _, href := range slices.Concat(declaredPNG, otherIcons, touchIcons) {
 		link, err := base.Parse(href)
 		if err != nil || !isFaviconURL(link) {
 			continue

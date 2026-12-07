@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { loadMonitorFavicon } from "@/lib/monitors";
 import styles from "./dashboard.module.css";
 
-/** Shows a PNG favicon when available. Key the component by the monitor URL to refresh it on edit. */
+/** Shows a favicon when available. Key the component by the monitor URL to refresh it on edit. */
 export function MonitorFavicon({ id }: { id: number }) {
   const [src, setSrc] = useState("");
 

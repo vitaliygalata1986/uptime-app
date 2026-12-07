@@ -676,8 +676,8 @@ paths:
       - monitors
   /api/monitors/{id}/favicon:
     get:
-      description: Looks for a PNG favicon on the saved public HTTP(S) URL. Returns
-        204 if unavailable. Limited to 120 requests per user per minute.
+      description: Looks for a favicon on the saved public HTTP(S) URL and prefers
+        PNG. Returns 204 if unavailable. Limited to 120 requests per user per minute.
       parameters:
       - description: Positive monitor ID
         format: int64
@@ -688,14 +688,15 @@ paths:
         type: integer
       produces:
       - image/png
+      - image/x-icon
       - application/json
       responses:
         "200":
-          description: PNG favicon
+          description: PNG or ICO favicon
           schema:
             type: file
         "204":
-          description: No PNG favicon available
+          description: No favicon available
         "400":
           description: Invalid monitor ID
           schema:
@@ -722,7 +723,7 @@ paths:
             $ref: '#/definitions/httpx.ErrorResponse'
       security:
       - BearerAuth: []
-      summary: Get a monitor's PNG favicon
+      summary: Get a monitor's favicon
       tags:
       - monitors
   /api/uploads:

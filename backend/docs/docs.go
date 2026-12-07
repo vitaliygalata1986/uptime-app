@@ -812,15 +812,16 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Looks for a PNG favicon on the saved public HTTP(S) URL. Returns 204 if unavailable. Limited to 120 requests per user per minute.",
+                "description": "Looks for a favicon on the saved public HTTP(S) URL and prefers PNG. Returns 204 if unavailable. Limited to 120 requests per user per minute.",
                 "produces": [
                     "image/png",
+                    "image/x-icon",
                     "application/json"
                 ],
                 "tags": [
                     "monitors"
                 ],
-                "summary": "Get a monitor's PNG favicon",
+                "summary": "Get a monitor's favicon",
                 "parameters": [
                     {
                         "minimum": 1,
@@ -834,13 +835,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "PNG favicon",
+                        "description": "PNG or ICO favicon",
                         "schema": {
                             "type": "file"
                         }
                     },
                     "204": {
-                        "description": "No PNG favicon available"
+                        "description": "No favicon available"
                     },
                     "400": {
                         "description": "Invalid monitor ID",
