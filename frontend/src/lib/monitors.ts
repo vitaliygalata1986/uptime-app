@@ -25,6 +25,11 @@ export function listMonitors(cursor = ""): Promise<MonitorPage> {
   return authorizedAPIRequest(`monitors${query}`);
 }
 
+/** Loads the saved monitor's favicon, if the site provides one. */
+export function loadMonitorFavicon(id: number, signal: AbortSignal): Promise<Blob | undefined> {
+  return authorizedAPIRequest(`monitors/${id}/favicon`, { responseType: "blob", signal });
+}
+
 /** Stores a monitor configuration using a whole-second interval; polling is not started. */
 export function createMonitor(url: string, intervalSeconds: number): Promise<Monitor> {
   return authorizedAPIRequest("monitors", {

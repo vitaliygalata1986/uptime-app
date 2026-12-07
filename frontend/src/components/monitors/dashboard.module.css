@@ -95,6 +95,25 @@
 .details {
   flex: 1 1 220px;
   min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+
+.favicon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #edf4ef;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.favicon img {
+  object-fit: contain;
 }
 
 .details a {

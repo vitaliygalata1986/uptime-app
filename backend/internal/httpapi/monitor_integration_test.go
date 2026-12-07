@@ -235,6 +235,29 @@ func TestIntegrationMonitorUpdateAndDelete(t *testing.T) {
 	}
 }
 
+func TestIntegrationMonitorFavicon(t *testing.T) {
+	h := integration(t)
+	owner, _ := result(t, h.do("POST", "register", credentials("favicon@example.com", testPassword), "", ""), 201)
+	other, _ := result(t, h.do("POST", "register", credentials("other-favicon@example.com", testPassword), "", ""), 201)
+
+	// A custom local port is a valid monitor URL but has no fetchable public favicon.
+	created := h.monitors("POST", `{"url":"http://localhost:3000","interval_seconds":60}`, owner.AccessToken)
+	expect(t, created, 201)
+	var item monitor.Monitor
+	if err := json.Unmarshal(created.Body.Bytes(), &item); err != nil {
+		t.Fatal(err)
+	}
+	target := fmt.Sprintf("/api/monitors/%d/favicon", item.ID)
+	expect(t, h.monitorRequest("GET", target, "", ""), 401)
+	expect(t, h.monitorRequest("GET", target, "", other.AccessToken), 404)
+	expect(t, h.monitorRequest("GET", "/api/monitors/0/favicon", "", owner.AccessToken), 400)
+	expect(t, h.monitorRequest("GET", target, "", owner.AccessToken), 204)
+	if response := h.monitorRequest("POST", target, "", owner.AccessToken); response.Code != 405 ||
+		response.Header().Get("Allow") != "GET, OPTIONS" {
+		t.Fatalf("unexpected favicon methods: %d, Allow=%q", response.Code, response.Header().Get("Allow"))
+	}
+}
+
 func TestIntegrationMonitorMutationLimits(t *testing.T) {
 	h := integration(t)
 	owner, _ := result(t, h.do("POST", "register", credentials("monitor-edits@example.com", testPassword), "", ""), 201)
