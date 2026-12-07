@@ -77,7 +77,7 @@ func TestSwaggerContract(t *testing.T) {
 				continue
 			}
 			protected := path == "/api/auth/me" || path == "/api/auth/profile" || path == "/api/auth/avatar" ||
-				path == "/api/uploads" || path == "/api/monitors" || path == monitorItemRoute
+				path == "/api/uploads" || path == "/api/monitors" || path == monitorItemRoute || path == monitorFaviconRoute
 			var bearer bool
 			if len(operation.Security) == 1 {
 				_, bearer = operation.Security[0]["BearerAuth"]

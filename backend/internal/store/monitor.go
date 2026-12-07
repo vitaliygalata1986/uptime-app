@@ -64,6 +64,16 @@ func (s *Store) ListMonitors(ctx context.Context, userID uint64, before *Monitor
 	return monitors, err
 }
 
+// MonitorURL returns the saved URL for an owner-scoped monitor.
+func (s *Store) MonitorURL(ctx context.Context, userID, id uint64) (string, error) {
+	var monitor Monitor
+	err := s.db.WithContext(ctx).Select("url").Where("user_id = ? AND id = ?", userID, id).Take(&monitor).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", ErrMonitorNotFound
+	}
+	return monitor.URL, err
+}
+
 // UpdateMonitor applies validated changes to the owner's row and returns the persisted values.
 func (s *Store) UpdateMonitor(ctx context.Context, userID, id uint64, changes MonitorChanges) (Monitor, error) {
 	values := make(map[string]any, 2)

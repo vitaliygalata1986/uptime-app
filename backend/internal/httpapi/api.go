@@ -27,7 +27,10 @@ type route struct {
 
 type methods map[string]route
 
-const monitorItemRoute = "/api/monitors/{id}"
+const (
+	monitorItemRoute    = "/api/monitors/{id}"
+	monitorFaviconRoute = "/api/monitors/{id}/favicon"
+)
 
 func (m methods) allowed() string {
 	names := make([]string, 0, len(m))
@@ -74,6 +77,9 @@ func New(authHandler *auth.Handler, healthHandler http.Handler, uploadHandler *u
 			http.MethodPatch:  {authHandler.RequireUser(a.limitUser(monitorHandler.ServeHTTP, 10)), 0},
 			http.MethodDelete: {authHandler.RequireUser(a.limitUser(monitorHandler.ServeHTTP, 10)), 0},
 		},
+		monitorFaviconRoute: {
+			http.MethodGet: {authHandler.RequireUser(a.limitUser(monitorHandler.Favicon, 120)), 0},
+		},
 		"/healthz": {http.MethodGet: {healthHandler.ServeHTTP, 0}},
 	}
 	for _, origin := range cfg.AllowedOrigins {
@@ -98,9 +104,13 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	path := r.URL.Path
 	id, hasMonitorPrefix := strings.CutPrefix(path, "/api/monitors/")
+	id, isFavicon := strings.CutSuffix(id, "/favicon")
 	isMonitorItem := hasMonitorPrefix && id != "" && !strings.Contains(id, "/")
 	if isMonitorItem {
 		path = monitorItemRoute
+		if isFavicon {
+			path = monitorFaviconRoute
+		}
 		r.SetPathValue("id", id)
 	}
 	matched, ok := a.routes[path]

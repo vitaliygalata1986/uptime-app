@@ -14,7 +14,7 @@ export function fileURL(path: string): string {
   return `${baseURL}${path}`;
 }
 
-export type APIRequestOptions = Pick<AxiosRequestConfig, "method" | "headers" | "data" | "signal">;
+export type APIRequestOptions = Pick<AxiosRequestConfig, "method" | "headers" | "data" | "signal" | "responseType">;
 
 /** Creates a cookie-enabled JSON client; Bearer injection is configured by the session module. */
 export function createAPIClient(): AxiosInstance {

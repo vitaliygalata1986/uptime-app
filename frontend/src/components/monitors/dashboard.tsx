@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/provider";
 import { formatInterval, type Monitor } from "@/lib/monitors";
 import { DeleteMonitorDialog } from "./delete-monitor-dialog";
+import { MonitorFavicon } from "./monitor-favicon";
 import { MonitorForm } from "./monitor-form";
 import { useMonitors } from "./use-monitors";
 import styles from "./dashboard.module.css";
@@ -76,8 +77,11 @@ function AccountMonitors() {
         return <li key={monitor.id} className={styles.monitor}>
           <div className={styles.monitorSummary}>
             <div className={styles.details}>
-              <a href={monitor.url} target="_blank" rel="noopener noreferrer">{monitor.url}</a>
-              <p className="muted">Периодичность: {formatInterval(monitor.interval_seconds)}</p>
+              <MonitorFavicon key={monitor.url} id={monitor.id} />
+              <div>
+                <a href={monitor.url} target="_blank" rel="noopener noreferrer">{monitor.url}</a>
+                <p className="muted">Периодичность: {formatInterval(monitor.interval_seconds)}</p>
+              </div>
             </div>
             <span className={styles.status}>Опрос ещё не запущен</span>
             <div className={styles.rowActions}>

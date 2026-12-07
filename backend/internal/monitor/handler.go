@@ -50,9 +50,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodPost:
 		h.create(w, r)
 	case http.MethodPatch, http.MethodDelete:
-		id, err := strconv.ParseUint(r.PathValue("id"), 10, 63)
-		if err != nil || id == 0 {
-			httpx.WriteError(w, http.StatusBadRequest, "invalid_monitor_id", "Use a positive monitor ID")
+		id := monitorID(w, r)
+		if id == 0 {
 			return
 		}
 		if r.Method == http.MethodPatch {
@@ -63,6 +62,51 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		httpx.WriteError(w, http.StatusMethodNotAllowed, "method_not_allowed", "Method not allowed")
 	}
+}
+
+// Favicon serves the PNG favicon of a monitor owned by the authenticated user.
+//
+// @Summary Get a monitor's PNG favicon
+// @Tags monitors
+// @Description Looks for a PNG favicon on the saved public HTTP(S) URL. Returns 204 if unavailable. Limited to 120 requests per user per minute.
+// @Produce png,json
+// @Security BearerAuth
+// @Param id path int64 true "Positive monitor ID" minimum(1)
+// @Success 200 {file} file "PNG favicon"
+// @Success 204 "No PNG favicon available"
+// @Failure 400 {object} httpx.ErrorResponse "Invalid monitor ID"
+// @Failure 401 {object} httpx.ErrorResponse "Invalid credentials or token"
+// @Failure 403 {object} httpx.ErrorResponse "Origin is forbidden"
+// @Failure 404 {object} httpx.ErrorResponse "Monitor not found for this account"
+// @Failure 429 {object} httpx.ErrorResponse "Rate limit exceeded; see Retry-After"
+// @Failure 500 {object} httpx.ErrorResponse "Internal server error"
+// @Router /api/monitors/{id}/favicon [get]
+func (h *Handler) Favicon(w http.ResponseWriter, r *http.Request) {
+	id := monitorID(w, r)
+	if id == 0 {
+		return
+	}
+	ctx := r.Context()
+	icon, err := h.service.favicon(ctx, httpx.UserID(ctx), id)
+	if err != nil {
+		h.fail(w, err)
+		return
+	}
+	if len(icon) == 0 {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(icon)
+}
+
+func monitorID(w http.ResponseWriter, r *http.Request) uint64 {
+	id, err := strconv.ParseUint(r.PathValue("id"), 10, 63)
+	if err != nil || id == 0 {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_monitor_id", "Use a positive monitor ID")
+		return 0
+	}
+	return id
 }
 
 // @Summary List the current account monitors
