@@ -15,6 +15,12 @@ Keep changes focused and match the surrounding code style. Backend authenticatio
 
 Validate changes using the affected project's checks. For changes spanning both projects, validate both sides and their interaction. Report which checks ran and distinguish static checks from runtime verification. Run `git diff --check` before submitting changes.
 
+## Browser Verification
+
+Use the repository's Playwright MCP server (`mcp_servers.playwright` in `.codex/config.toml`) for all browser work in this project.
+
+After implementing any change that affects the browser-visible layout or behavior, including backend changes that affect a user flow, follow the [playwright-verification skill](.agents/skills/playwright-verification/SKILL.md) before reporting the task complete. Run the applicable project checks as well.
+
 ## Code Comments
 
 - Explain why, rather than what the code does when that is already clear.

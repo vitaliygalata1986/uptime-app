@@ -29,7 +29,7 @@ Preserve the explicit Turbopack root in `next.config.ts` for this nested checkou
 
 ## Testing
 
-Session regression tests use the built-in Node.js test runner in `tests/`, without another test framework or a coverage threshold. They execute the real transport/auth modules and Axios interceptors with a controlled adapter, covering session isolation, token injection, refresh retries, JSON/multipart and error normalization. Validate changes with `npm test`, lint and production build, then inspect affected pages in the browser.
+Session regression tests use the built-in Node.js test runner in `tests/`, without another test framework or a coverage threshold. They execute the real transport/auth modules and Axios interceptors with a controlled adapter, covering session isolation, token injection, refresh retries, JSON/multipart and error normalization. Validate changes with `npm test`, lint and production build. Follow the [required Playwright MCP verification](../AGENTS.md#browser-verification) for affected browser flows.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
