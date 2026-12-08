@@ -28,7 +28,8 @@ export function MonitorForm({ monitor, onSaved, onClose }: Props) {
   const maxAmount = Math.floor(MAX_INTERVAL_SECONDS / unit);
   const interval = Number(amount) * unit;
   const trimmedURL = url.trim();
-  const unchanged = monitor?.url === trimmedURL && monitor.interval_seconds === interval;
+  const activating = monitor?.status === "inactive";
+  const unchanged = !activating && monitor?.url === trimmedURL && monitor.interval_seconds === interval;
 
   useEffect(() => {
     mounted.current = true;
@@ -48,7 +49,7 @@ export function MonitorForm({ monitor, onSaved, onClose }: Props) {
     try {
       const saved = monitor ? await updateMonitor(monitor.id, {
         url: trimmedURL !== monitor.url ? trimmedURL : undefined,
-        interval_seconds: interval !== monitor.interval_seconds ? interval : undefined,
+        interval_seconds: activating || interval !== monitor.interval_seconds ? interval : undefined,
       }) : await createMonitor(trimmedURL, interval);
       if (mounted.current) onSaved(saved);
     } catch (error) {

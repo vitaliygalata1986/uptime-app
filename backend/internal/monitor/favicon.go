@@ -30,7 +30,7 @@ var (
 	faviconHTTP  = &http.Client{
 		Timeout: 2 * time.Second,
 		Transport: &http.Transport{
-			DialContext:            dialPublicFavicon,
+			DialContext:            dialPublicHTTP,
 			MaxResponseHeaderBytes: 32 << 10,
 			MaxIdleConns:           32,
 			IdleConnTimeout:        30 * time.Second,
@@ -241,7 +241,7 @@ func isFaviconURL(u *url.URL) bool {
 	}
 }
 
-func dialPublicFavicon(ctx context.Context, network, address string) (net.Conn, error) {
+func dialPublicHTTP(ctx context.Context, network, address string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, err
@@ -251,18 +251,22 @@ func dialPublicFavicon(ctx context.Context, network, address string) (net.Conn, 
 		return nil, err
 	}
 	dialer := net.Dialer{Timeout: time.Second}
+	lastErr := errNonPublicAddress
 	for _, ip := range ips {
-		if !isPublicFaviconIP(ip) {
+		if !isPublicHTTPIP(ip) {
 			continue
 		}
 		// Dial the checked address directly so the hostname is resolved only once per connection.
-		conn, err := dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
-		if err == nil {
+		var conn net.Conn
+		conn, lastErr = dialer.DialContext(ctx, network, net.JoinHostPort(ip.String(), port))
+		if lastErr == nil {
 			return conn, nil
 		}
 	}
-	return nil, errors.New("favicon target has no reachable public address")
+	return nil, lastErr
 }
+
+var errNonPublicAddress = errors.New("target has no public address")
 
 var (
 	publicIPv6 = netip.MustParsePrefix("2000::/3")
@@ -284,7 +288,7 @@ var (
 	}
 )
 
-func isPublicFaviconIP(ip netip.Addr) bool {
+func isPublicHTTPIP(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() || ip.Zone() != "" {
 		return false

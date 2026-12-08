@@ -30,6 +30,8 @@ type methods map[string]route
 const (
 	monitorItemRoute    = "/api/monitors/{id}"
 	monitorFaviconRoute = "/api/monitors/{id}/favicon"
+	monitorHistoryRoute = "/api/monitors/{id}/availability"
+	monitorStatusRoute  = "/api/monitors/status"
 )
 
 func (m methods) allowed() string {
@@ -80,6 +82,12 @@ func New(authHandler *auth.Handler, healthHandler http.Handler, uploadHandler *u
 		monitorFaviconRoute: {
 			http.MethodGet: {authHandler.RequireUser(a.limitUser(monitorHandler.Favicon, 120)), 0},
 		},
+		monitorStatusRoute: {
+			http.MethodGet: {authHandler.RequireUser(a.limitUser(monitorHandler.Statuses, 60)), 0},
+		},
+		monitorHistoryRoute: {
+			http.MethodGet: {authHandler.RequireUser(a.limitUser(monitorHandler.Availability, 60)), 0},
+		},
 		"/healthz": {http.MethodGet: {healthHandler.ServeHTTP, 0}},
 	}
 	for _, origin := range cfg.AllowedOrigins {
@@ -103,15 +111,14 @@ func (a *API) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Credentials", "true")
 	}
 	path := r.URL.Path
-	id, hasMonitorPrefix := strings.CutPrefix(path, "/api/monitors/")
-	id, isFavicon := strings.CutSuffix(id, "/favicon")
-	isMonitorItem := hasMonitorPrefix && id != "" && !strings.Contains(id, "/")
-	if isMonitorItem {
-		path = monitorItemRoute
-		if isFavicon {
-			path = monitorFaviconRoute
+	if id, isMonitor := strings.CutPrefix(path, "/api/monitors/"); isMonitor && path != monitorStatusRoute {
+		id, segment, _ := strings.Cut(id, "/")
+		routePath := map[string]string{"": monitorItemRoute, "favicon": monitorFaviconRoute, "availability": monitorHistoryRoute}
+		route, known := routePath[segment]
+		if id != "" && known && !strings.HasSuffix(path, "/") {
+			path = route
+			r.SetPathValue("id", id)
 		}
-		r.SetPathValue("id", id)
 	}
 	matched, ok := a.routes[path]
 	if strings.HasPrefix(r.URL.Path, "/uploads/avatars/") {

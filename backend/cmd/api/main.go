@@ -22,7 +22,7 @@ import (
 
 // @title Uptime API
 // @version 1.0
-// @description Account, upload and monitor API. JSON bodies must be single objects of at most 8 KiB without unknown fields. POST and PATCH require an Origin from ALLOWED_ORIGINS. Access JWTs last 15 minutes; refresh sessions last 24 hours from login. Site polling is not implemented.
+// @description Account, upload and monitor API. JSON bodies must be single objects of at most 8 KiB without unknown fields. POST and PATCH require an Origin from ALLOWED_ORIGINS. Access JWTs last 15 minutes; refresh sessions last 24 hours from login. Monitor availability is measured with background HTTP GET checks.
 // @BasePath /
 // @securityDefinitions.apikey BearerAuth
 // @in header
@@ -72,6 +72,11 @@ func run() error {
 		WriteTimeout: 15 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 16 * 1024}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	pollingStopped := make(chan struct{})
+	go func() {
+		defer close(pollingStopped)
+		monitor.RunPolling(ctx, repository)
+	}()
 	stopped := make(chan struct{})
 	go func() {
 		defer close(stopped)
@@ -87,6 +92,7 @@ func run() error {
 	err = server.ListenAndServe()
 	stop()
 	<-stopped
+	<-pollingStopped
 	if errors.Is(err, http.ErrServerClosed) {
 		return nil
 	}

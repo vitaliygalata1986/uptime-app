@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { listMonitors, monitorErrorMessage, type Monitor } from "@/lib/monitors";
+import { refreshVisible } from "./refresh-visible";
+import { listMonitors, monitorErrorMessage, monitorStatuses, type Monitor } from "@/lib/monitors";
 
 /** Owns monitor loading, retries and cursor pagination; mount under a component keyed by account ID. */
 export function useMonitors() {
@@ -29,6 +30,22 @@ export function useMonitors() {
     });
     return () => { active = false; mounted.current = false; };
   }, [attempt]);
+
+  const hasMonitors = monitors.length > 0;
+  useEffect(() => {
+    if (!hasMonitors) return;
+    return refreshVisible(10000, async (signal) => {
+      const statuses = new Map((await monitorStatuses(signal)).map((status) => [status.id, status]));
+      if (signal.aborted) return;
+      setMonitors((current) => current.map((monitor) => {
+        const status = statuses.get(monitor.id);
+        // A background response may have started before the user's latest save.
+        if (status?.revision !== monitor.revision) return monitor;
+        if (status.status === monitor.status && status.last_checked_at === monitor.last_checked_at) return monitor;
+        return { ...monitor, ...status };
+      }));
+    });
+  }, [hasMonitors]);
 
   function retry() {
     setLoadError("");

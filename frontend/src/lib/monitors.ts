@@ -3,7 +3,15 @@
 import { ApiError } from "./api";
 import { authorizedAPIRequest } from "./auth/session";
 
-export interface Monitor {
+export interface CheckSummary {
+  revision: number;
+  status: "inactive" | "pending" | "up" | "down" | "blocked";
+  last_checked_at: string | null;
+  http_status: number | null;
+  check_error?: string;
+}
+
+export interface Monitor extends CheckSummary {
   id: number;
   url: string;
   interval_seconds: number;
@@ -25,12 +33,38 @@ export function listMonitors(cursor = ""): Promise<MonitorPage> {
   return authorizedAPIRequest(`monitors${query}`);
 }
 
+export type HistoryPeriod = "24h" | "30d";
+
+export interface AvailabilityBucket {
+  bucket_start: string;
+  successful: number;
+  failed: number;
+}
+
+export interface Availability {
+  revision: number;
+  bucket_seconds: number;
+  from: string;
+  to: string;
+  buckets: AvailabilityBucket[];
+}
+
+/** Fetches the account's current monitor summaries in one request. */
+export function monitorStatuses(signal: AbortSignal): Promise<(CheckSummary & { id: number })[]> {
+  return authorizedAPIRequest("monitors/status", { signal });
+}
+
+/** Fetches the populated buckets for one history window and monitor. */
+export function monitorAvailability(id: number, period: HistoryPeriod, signal: AbortSignal): Promise<Availability> {
+  return authorizedAPIRequest(`monitors/${id}/availability?period=${period}`, { signal });
+}
+
 /** Loads the saved monitor's favicon, if the site provides one. */
 export function loadMonitorFavicon(id: number, signal: AbortSignal): Promise<Blob | undefined> {
   return authorizedAPIRequest(`monitors/${id}/favicon`, { responseType: "blob", signal });
 }
 
-/** Stores a monitor configuration using a whole-second interval; polling is not started. */
+/** Stores a monitor configuration and schedules its first check. */
 export function createMonitor(url: string, intervalSeconds: number): Promise<Monitor> {
   return authorizedAPIRequest("monitors", {
     method: "POST",

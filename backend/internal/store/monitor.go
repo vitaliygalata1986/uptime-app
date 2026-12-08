@@ -20,6 +20,12 @@ type Monitor struct {
 	URL             string
 	IntervalSeconds int
 	CreatedAt       time.Time
+	Revision        int64
+	CheckStatus     string
+	NextCheckAt     *time.Time
+	LastCheckedAt   *time.Time
+	LastHTTPStatus  *int
+	LastCheckError  string
 }
 
 type MonitorCursor struct {
@@ -76,25 +82,40 @@ func (s *Store) MonitorURL(ctx context.Context, userID, id uint64) (string, erro
 
 // UpdateMonitor applies validated changes to the owner's row and returns the persisted values.
 func (s *Store) UpdateMonitor(ctx context.Context, userID, id uint64, changes MonitorChanges) (Monitor, error) {
-	values := make(map[string]any, 2)
-	if changes.URL != nil {
-		values["url"] = *changes.URL
-	}
-	if changes.IntervalSeconds != nil {
-		values["interval_seconds"] = *changes.IntervalSeconds
-	}
-
 	var row Monitor
-	result := s.db.WithContext(ctx).Model(&row).
-		Where("user_id = ? AND id = ?", userID, id).
-		Clauses(clause.Returning{}).Updates(values)
-	if result.Error != nil {
-		return Monitor{}, result.Error
-	}
-	if result.RowsAffected == 0 {
-		return Monitor{}, ErrMonitorNotFound
-	}
-	return row, nil
+	err := s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Where("user_id = ? AND id = ?", userID, id).Take(&row).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrMonitorNotFound
+		}
+		if err != nil {
+			return err
+		}
+
+		urlChanged := changes.URL != nil && *changes.URL != row.URL
+		values := map[string]any{
+			"revision":      row.Revision + 1,
+			"next_check_at": gorm.Expr("clock_timestamp()"),
+		}
+		if urlChanged {
+			values["url"] = *changes.URL
+			values["last_checked_at"] = nil
+			values["last_http_status"] = nil
+			values["last_check_error"] = ""
+			if err := tx.Exec("DELETE FROM monitor_availability WHERE monitor_id = ?", id).Error; err != nil {
+				return err
+			}
+		}
+		if urlChanged || row.CheckStatus == "inactive" || row.CheckStatus == "blocked" {
+			values["check_status"] = "pending"
+		}
+		if changes.IntervalSeconds != nil {
+			values["interval_seconds"] = *changes.IntervalSeconds
+		}
+		return tx.Model(&row).Clauses(clause.Returning{}).Updates(values).Error
+	})
+	return row, err
 }
 
 // DeleteMonitor removes the owner's row or reports ErrMonitorNotFound.

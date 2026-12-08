@@ -184,7 +184,7 @@ func TestIntegrationAvatarMigrationPreservesUsers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.db.SQL.Exec("DROP TABLE monitors; ALTER TABLE users DROP COLUMN avatar_url"); err != nil {
+	if _, err := h.db.SQL.Exec("DROP TABLE monitor_availability; DROP TABLE monitors; ALTER TABLE users DROP COLUMN avatar_url"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := h.db.SQL.Exec("DELETE FROM goose_db_version WHERE version_id >= 3"); err != nil {
