@@ -213,3 +213,95 @@
     padding: 20px;
   }
 }
+
+.status {
+  display: grid;
+  gap: 3px;
+}
+
+.status[data-monitor-status="up"] {
+  color: #00654f;
+}
+
+.status[data-monitor-status="down"] {
+  color: #962a35;
+  background: #fff1f1;
+}
+
+.status[data-monitor-status="blocked"] {
+  color: #71521c;
+  background: #f9f0dc;
+}
+
+.history {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid #dce5df;
+}
+
+.historyPeriods {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.historyPeriods button {
+  width: auto;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 14px;
+}
+
+.historyPeriods button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+
+.historyTotal, .historyDetail {
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.historyPlot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.historyScale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 112px;
+  text-align: right;
+}
+
+.historyScale, .historyAxis, .historyDetail {
+  color: var(--muted);
+}
+
+.historyScale, .historyAxis {
+  font-size: 12px;
+}
+
+.historyCanvas canvas {
+  display: block;
+  width: 100%;
+  height: 112px;
+  background: #edf4ef;
+  border-radius: 5px;
+}
+
+.historyAxis {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.historyAxis span:last-child {
+  text-align: right;
+}

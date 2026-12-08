@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useAuth } from "@/components/auth/provider";
 import { formatInterval, type Monitor } from "@/lib/monitors";
 import { DeleteMonitorDialog } from "./delete-monitor-dialog";
+import { MonitorHistory } from "./monitor-history";
 import { MonitorFavicon } from "./monitor-favicon";
 import { MonitorForm } from "./monitor-form";
 import { useMonitors } from "./use-monitors";
@@ -21,6 +22,7 @@ function AccountMonitors() {
     retry, loadMore, addMonitor, replaceMonitor, removeMonitor,
   } = useMonitors();
   const [action, setAction] = useState<MonitorAction | null>(null);
+  const [historyID, setHistoryID] = useState<number>();
   const [notice, setNotice] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const actionButton = useRef<HTMLButtonElement>(null);
@@ -44,7 +46,7 @@ function AccountMonitors() {
     <div className={styles.heading}>
       <div>
         <h1 id="monitors-title">Мои сайты</h1>
-        <p className="muted">Добавьте сайт и задайте частоту будущих проверок.</p>
+        <p className="muted">Добавьте сайт и задайте частоту проверок.</p>
       </div>
       <button ref={addButton} type="button" className={styles.add} aria-expanded={creating}
         aria-controls={creating ? "create-monitor" : undefined}
@@ -74,6 +76,7 @@ function AccountMonitors() {
     </div> : monitors.length > 0 ? <ul className={styles.list} aria-label="Точки мониторинга">
       {monitors.map((monitor) => {
         const editing = action?.type === "edit" && action.monitor.id === monitor.id;
+        const historyOpen = historyID === monitor.id;
         return <li key={monitor.id} className={styles.monitor}>
           <div className={styles.monitorSummary}>
             <div className={styles.details}>
@@ -83,8 +86,11 @@ function AccountMonitors() {
                 <p className="muted">Периодичность: {formatInterval(monitor.interval_seconds)}</p>
               </div>
             </div>
-            <span className={styles.status}>Опрос ещё не запущен</span>
+            <MonitorStatus monitor={monitor} />
             <div className={styles.rowActions}>
+              <button type="button" className="secondary" aria-label={`История ${monitor.url}`} aria-expanded={historyOpen}
+                aria-controls={historyOpen ? `history-${monitor.id}` : undefined}
+                onClick={() => setHistoryID(historyOpen ? undefined : monitor.id)}>История</button>
               <button type="button" className="secondary" disabled={action !== null}
                 aria-label={`Редактировать ${monitor.url}`} aria-expanded={editing}
                 aria-controls={editing ? `edit-monitor-${monitor.id}` : undefined}
@@ -94,6 +100,9 @@ function AccountMonitors() {
                 onClick={(event) => openAction({ type: "delete", monitor }, event.currentTarget)}>Удалить</button>
             </div>
           </div>
+          {historyOpen ? <div id={`history-${monitor.id}`}>
+            <MonitorHistory key={monitor.revision} id={monitor.id} revision={monitor.revision} />
+          </div> : null}
           {editing ? <MonitorForm monitor={monitor} onClose={closeAction} onSaved={(updated) => {
             replaceMonitor(updated);
             closeAction();
@@ -110,3 +119,32 @@ function AccountMonitors() {
 }
 
 type MonitorAction = { type: "create" } | { type: "edit" | "delete"; monitor: Monitor };
+
+const statusLabels = {
+  inactive: "Опрос ещё не запущен",
+  pending: "Ожидает проверки",
+  up: "Работает",
+  down: "Сбой",
+  blocked: "Опрос недоступен",
+};
+
+const checkErrors: Record<string, string> = {
+  unsupported_port: "Неподдерживаемый порт",
+  non_public_address: "Адрес не является публичным",
+  timeout: "Истекло время ожидания",
+  network: "Ошибка соединения",
+};
+
+const checkedTime = new Intl.DateTimeFormat("ru-RU", { dateStyle: "short", timeStyle: "medium" });
+
+function MonitorStatus({ monitor }: { monitor: Monitor }) {
+  const reason = monitor.check_error ? checkErrors[monitor.check_error] : undefined;
+  return <div className={styles.status} data-monitor-status={monitor.status}>
+    <strong>{statusLabels[monitor.status]}</strong>
+    {monitor.http_status !== null ? <span>HTTP {monitor.http_status}</span> : null}
+    {reason ? <span>{reason}</span> : null}
+    {monitor.last_checked_at ? <time dateTime={monitor.last_checked_at}>
+      {checkedTime.format(Date.parse(monitor.last_checked_at))}
+    </time> : null}
+  </div>;
+}

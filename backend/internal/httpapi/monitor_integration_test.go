@@ -58,7 +58,7 @@ func TestIntegrationMonitors(t *testing.T) {
 			t.Fatalf("created monitor: %+v", item)
 		}
 		var shape map[string]json.RawMessage
-		if err := json.Unmarshal(w.Body.Bytes(), &shape); err != nil || len(shape) != 4 {
+		if err := json.Unmarshal(w.Body.Bytes(), &shape); err != nil || len(shape) != 8 || item.Status != "pending" || item.Revision != 1 {
 			t.Fatalf("public monitor fields: %s, %v", w.Body, err)
 		}
 		var storedURL string

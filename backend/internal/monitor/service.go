@@ -32,6 +32,7 @@ type Monitor struct {
 	URL             string    `json:"url"`
 	IntervalSeconds int       `json:"interval_seconds"`
 	CreatedAt       time.Time `json:"created_at"`
+	CheckSummary
 }
 
 type Service struct {
@@ -65,7 +66,7 @@ func ValidateURL(raw string) (string, error) {
 	return value, nil
 }
 
-// Create validates and stores a monitor for the trusted owner within their quota; it does not poll.
+// Create validates and stores a monitor for the trusted owner within their quota and schedules its first check.
 func (s *Service) Create(ctx context.Context, userID uint64, rawURL string, interval int) (Monitor, error) {
 	value, err := ValidateURL(rawURL)
 	if err != nil {
@@ -74,7 +75,11 @@ func (s *Service) Create(ctx context.Context, userID uint64, rawURL string, inte
 	if err := validateInterval(interval); err != nil {
 		return Monitor{}, err
 	}
-	row := store.Monitor{UserID: userID, URL: value, IntervalSeconds: interval, CreatedAt: time.Now().UTC().Truncate(time.Microsecond)}
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	row := store.Monitor{
+		UserID: userID, URL: value, IntervalSeconds: interval, CreatedAt: now,
+		NextCheckAt: &now, Revision: 1, CheckStatus: "pending",
+	}
 	if err := s.Store.CreateMonitor(ctx, &row, MaxMonitorsPerUser); err != nil {
 		return Monitor{}, err
 	}
@@ -149,7 +154,10 @@ func (s *Service) List(ctx context.Context, userID uint64, cursor string) (Page,
 }
 
 func publicMonitor(row store.Monitor) Monitor {
-	return Monitor{ID: row.ID, URL: row.URL, IntervalSeconds: row.IntervalSeconds, CreatedAt: row.CreatedAt}
+	return Monitor{
+		ID: row.ID, URL: row.URL, IntervalSeconds: row.IntervalSeconds, CreatedAt: row.CreatedAt,
+		CheckSummary: publicCheckSummary(row),
+	}
 }
 
 func validateInterval(interval int) error {

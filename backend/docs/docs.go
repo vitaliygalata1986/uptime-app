@@ -562,7 +562,7 @@ const docTemplate = `{
                         "BearerAuth": []
                     }
                 ],
-                "description": "Stores a monitor without polling the target. At most 100 monitors per account; limited to 10 requests per user per minute.",
+                "description": "Stores a monitor and schedules its first background check. At most 100 monitors per account; limited to 10 requests per user per minute.",
                 "consumes": [
                     "application/json"
                 ],
@@ -631,6 +631,57 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/monitors/status": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitors"
+                ],
+                "summary": "List the current account's monitor statuses",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "array",
+                            "items": {
+                                "$ref": "#/definitions/monitor.MonitorStatus"
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/httpx.ErrorResponse"
                         }
@@ -798,6 +849,89 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal server error",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    }
+                }
+            }
+        },
+        "/api/monitors/{id}/availability": {
+            "get": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "Returns up to 1440 minute buckets for 24h or 720 hour buckets for 30d. Empty buckets are omitted.",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "monitors"
+                ],
+                "summary": "Get monitor availability history",
+                "parameters": [
+                    {
+                        "minimum": 1,
+                        "type": "integer",
+                        "format": "int64",
+                        "description": "Positive monitor ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "enum": [
+                            "24h",
+                            "30d"
+                        ],
+                        "type": "string",
+                        "default": "24h",
+                        "description": "History window",
+                        "name": "period",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/monitor.Availability"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "429": {
+                        "description": "Too Many Requests",
+                        "schema": {
+                            "$ref": "#/definitions/httpx.ErrorResponse"
+                        }
+                    },
+                    "500": {
+                        "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/httpx.ErrorResponse"
                         }
@@ -1216,6 +1350,29 @@ const docTemplate = `{
                 }
             }
         },
+        "monitor.Availability": {
+            "type": "object",
+            "properties": {
+                "bucket_seconds": {
+                    "type": "integer"
+                },
+                "buckets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/store.AvailabilityBucket"
+                    }
+                },
+                "from": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "to": {
+                    "type": "string"
+                }
+            }
+        },
         "monitor.CreateRequest": {
             "type": "object",
             "required": [
@@ -1239,8 +1396,14 @@ const docTemplate = `{
         "monitor.Monitor": {
             "type": "object",
             "properties": {
+                "check_error": {
+                    "type": "string"
+                },
                 "created_at": {
                     "type": "string"
+                },
+                "http_status": {
+                    "type": "integer"
                 },
                 "id": {
                     "type": "integer"
@@ -1248,8 +1411,54 @@ const docTemplate = `{
                 "interval_seconds": {
                     "type": "integer"
                 },
+                "last_checked_at": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "inactive",
+                        "pending",
+                        "up",
+                        "down",
+                        "blocked"
+                    ]
+                },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "monitor.MonitorStatus": {
+            "type": "object",
+            "properties": {
+                "check_error": {
+                    "type": "string"
+                },
+                "http_status": {
+                    "type": "integer"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "last_checked_at": {
+                    "type": "string"
+                },
+                "revision": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string",
+                    "enum": [
+                        "inactive",
+                        "pending",
+                        "up",
+                        "down",
+                        "blocked"
+                    ]
                 }
             }
         },
@@ -1280,6 +1489,20 @@ const docTemplate = `{
                     "type": "string",
                     "maxLength": 4096,
                     "example": "https://example.com"
+                }
+            }
+        },
+        "store.AvailabilityBucket": {
+            "type": "object",
+            "properties": {
+                "bucket_start": {
+                    "type": "string"
+                },
+                "failed": {
+                    "type": "integer"
+                },
+                "successful": {
+                    "type": "integer"
                 }
             }
         },
@@ -1318,7 +1541,7 @@ var SwaggerInfo = &swag.Spec{
 	BasePath:         "/",
 	Schemes:          []string{},
 	Title:            "Uptime API",
-	Description:      "Account, upload and monitor API. JSON bodies must be single objects of at most 8 KiB without unknown fields. POST and PATCH require an Origin from ALLOWED_ORIGINS. Access JWTs last 15 minutes; refresh sessions last 24 hours from login. Site polling is not implemented.",
+	Description:      "Account, upload and monitor API. JSON bodies must be single objects of at most 8 KiB without unknown fields. POST and PATCH require an Origin from ALLOWED_ORIGINS. Access JWTs last 15 minutes; refresh sessions last 24 hours from login. Monitor availability is measured with background HTTP GET checks.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
 	LeftDelim:        "{{",

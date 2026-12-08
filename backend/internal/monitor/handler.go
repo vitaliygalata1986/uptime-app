@@ -16,7 +16,7 @@ import (
 // JSON may use six bytes for each URL character, with extra room for the enclosing object.
 const maxMonitorJSONBytes = 6*maxMonitorURLLength + 1024
 
-// CreateRequest supplies the target URL and polling interval to store; polling is not implemented.
+// CreateRequest supplies the target URL and polling interval for the scheduled checks.
 type CreateRequest struct {
 	URL             string `json:"url" binding:"required" maxLength:"4096" example:"https://example.com"`
 	IntervalSeconds int    `json:"interval_seconds" binding:"required" minimum:"1" maximum:"2147483647" example:"60"`
@@ -139,7 +139,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 
 // @Summary Create a monitor
 // @Tags monitors
-// @Description Stores a monitor without polling the target. At most 100 monitors per account; limited to 10 requests per user per minute.
+// @Description Stores a monitor and schedules its first background check. At most 100 monitors per account; limited to 10 requests per user per minute.
 // @Accept json
 // @Produce json
 // @Security BearerAuth

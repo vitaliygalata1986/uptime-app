@@ -72,6 +72,21 @@ definitions:
       error:
         $ref: '#/definitions/httpx.ErrorDetail'
     type: object
+  monitor.Availability:
+    properties:
+      bucket_seconds:
+        type: integer
+      buckets:
+        items:
+          $ref: '#/definitions/store.AvailabilityBucket'
+        type: array
+      from:
+        type: string
+      revision:
+        type: integer
+      to:
+        type: string
+    type: object
   monitor.CreateRequest:
     properties:
       interval_seconds:
@@ -89,13 +104,50 @@ definitions:
     type: object
   monitor.Monitor:
     properties:
+      check_error:
+        type: string
       created_at:
         type: string
+      http_status:
+        type: integer
       id:
         type: integer
       interval_seconds:
         type: integer
+      last_checked_at:
+        type: string
+      revision:
+        type: integer
+      status:
+        enum:
+        - inactive
+        - pending
+        - up
+        - down
+        - blocked
+        type: string
       url:
+        type: string
+    type: object
+  monitor.MonitorStatus:
+    properties:
+      check_error:
+        type: string
+      http_status:
+        type: integer
+      id:
+        type: integer
+      last_checked_at:
+        type: string
+      revision:
+        type: integer
+      status:
+        enum:
+        - inactive
+        - pending
+        - up
+        - down
+        - blocked
         type: string
     type: object
   monitor.Page:
@@ -119,6 +171,15 @@ definitions:
         maxLength: 4096
         type: string
     type: object
+  store.AvailabilityBucket:
+    properties:
+      bucket_start:
+        type: string
+      failed:
+        type: integer
+      successful:
+        type: integer
+    type: object
   upload.File:
     properties:
       content_type:
@@ -135,7 +196,7 @@ info:
   description: Account, upload and monitor API. JSON bodies must be single objects
     of at most 8 KiB without unknown fields. POST and PATCH require an Origin from
     ALLOWED_ORIGINS. Access JWTs last 15 minutes; refresh sessions last 24 hours from
-    login. Site polling is not implemented.
+    login. Monitor availability is measured with background HTTP GET checks.
   title: Uptime API
   version: "1.0"
 paths:
@@ -507,8 +568,8 @@ paths:
     post:
       consumes:
       - application/json
-      description: Stores a monitor without polling the target. At most 100 monitors
-        per account; limited to 10 requests per user per minute.
+      description: Stores a monitor and schedules its first background check. At most
+        100 monitors per account; limited to 10 requests per user per minute.
       parameters:
       - description: An origin configured in ALLOWED_ORIGINS
         example: http://localhost:3000
@@ -674,6 +735,62 @@ paths:
       summary: Update a monitor
       tags:
       - monitors
+  /api/monitors/{id}/availability:
+    get:
+      description: Returns up to 1440 minute buckets for 24h or 720 hour buckets for
+        30d. Empty buckets are omitted.
+      parameters:
+      - description: Positive monitor ID
+        format: int64
+        in: path
+        minimum: 1
+        name: id
+        required: true
+        type: integer
+      - default: 24h
+        description: History window
+        enum:
+        - 24h
+        - 30d
+        in: query
+        name: period
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/monitor.Availability'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Get monitor availability history
+      tags:
+      - monitors
   /api/monitors/{id}/favicon:
     get:
       description: Looks for a favicon on the saved public HTTP(S) URL and prefers
@@ -724,6 +841,38 @@ paths:
       security:
       - BearerAuth: []
       summary: Get a monitor's favicon
+      tags:
+      - monitors
+  /api/monitors/status:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/monitor.MonitorStatus'
+            type: array
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "429":
+          description: Too Many Requests
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/httpx.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: List the current account's monitor statuses
       tags:
       - monitors
   /api/uploads:
